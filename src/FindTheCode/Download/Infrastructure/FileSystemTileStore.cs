@@ -1,3 +1,4 @@
+using FindTheCode.Common;
 using FindTheCode.Download.Abstractions;
 
 namespace FindTheCode.Download.Infrastructure;
@@ -36,5 +37,5 @@ internal sealed class FileSystemTileStore : ITileStore
         }
     }
 
-    private string PathFor(int tileNumber) => Path.Combine(_directory, $"{tileNumber}.png");
+    private string PathFor(int tileNumber) => Path.Combine(_directory, TileFileName.For(tileNumber));
 }

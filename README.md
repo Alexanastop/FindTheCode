@@ -10,8 +10,8 @@ black border, which identifies the edge and corner tiles.
 |---|---|---|
 | 1 | Download the 1200 tiles | ✅ Done |
 | 2 | Explore the data ([findings](docs/step-2-data-exploration.md)) | ✅ Done |
-| 3 | Load tiles, extract edges, classify border tiles | ⏳ Next |
-| 4–5 | Edge similarity and placement | ⏳ |
+| 3 | Load tiles, extract edges, classify border tiles | ✅ Done |
+| 4–5 | Edge similarity and placement | ⏳ Next |
 | 6–7 | Compose the image, refine | ⏳ |
 
 ## Run
@@ -22,7 +22,9 @@ dotnet run --project src/FindTheCode -- D:\tiles # custom folder
 ```
 
 Runs are resumable: tiles already on disk are skipped. Ctrl+C stops cleanly.
-Exit codes: `0` all tiles downloaded, `1` some tiles failed, `2` cancelled.
+After downloading, the app loads every tile, extracts its edges and classifies it by its black
+border (corner, edge or interior), and checks that the counts fit the 40 × 30 grid.
+Exit codes: `0` success, `1` some tiles failed to download, `2` cancelled, `3` the tiles don't fit the grid.
 
 ## Test
 
@@ -42,6 +44,13 @@ src/FindTheCode/
     Abstractions/                 ITileSource, ITileStore (owned by the downloader)
     Models/                       options (validated), progress, result
     Infrastructure/               HTTP blob source, file-system store, retry handler
+  Puzzle/
+    TileAnalyzer.cs               pixels -> edges + black-border sides (pure, no I/O)
+    TileLoader.cs                 load + analyse all tiles in parallel -> validated TileSet
+    Abstractions/                 ITileImageSource
+    Models/                       Rgb, TileImage, Edge, Side, TileRole, Tile, GridSize, TileSet
+    Infrastructure/               PNG decoding (the only class that knows the imaging library)
+  Common/                         tile file naming shared by download and puzzle
 tests/FindTheCode.Tests/          mirrors src/
 ```
 
@@ -57,6 +66,13 @@ Key decisions:
   never leaves a half-written file that looks cached.
 - **Validation at the edge.** The PNG signature is checked, so an HTML error page is never cached as a
   tile, and invalid options fail fast.
+- **A validated tile set.** `TileSet.Create` rejects tiles that don't fit the grid (wrong count,
+  duplicates, impossible borders, wrong number of corners or edges), so later steps can rely on it.
+  The black threshold is strict (≤ 10) because the photo has very dark edges; see
+  [step 2](docs/step-2-data-exploration.md).
+- **The imaging library is behind one class.** PNG decoding uses StbImageSharp (public domain, fully
+  managed). ImageSharp was rejected: 3.2+/4.x need a licence key for Release builds, and 3.1.x has
+  known vulnerabilities that fail the build under NuGet audit.
 - **No DDD.** There's no business domain here (no invariants, lifecycle or bounded contexts), so
   aggregates and repositories would be over-engineering. The puzzle core will use value objects
   (`record`) and names from the problem instead.
