@@ -9,7 +9,8 @@ black border, which identifies the edge and corner tiles.
 | Step | What | Status |
 |---|---|---|
 | 1 | Download the 1200 tiles | ✅ Done |
-| 2–3 | Load tiles, extract edges, classify border tiles | ⏳ Next |
+| 2 | Explore the data ([findings](docs/step-2-data-exploration.md)) | ✅ Done |
+| 3 | Load tiles, extract edges, classify border tiles | ⏳ Next |
 | 4–5 | Edge similarity and placement | ⏳ |
 | 6–7 | Compose the image, refine | ⏳ |
 
