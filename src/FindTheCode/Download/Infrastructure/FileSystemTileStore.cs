@@ -1,4 +1,4 @@
-﻿using FindTheCode.Download.Abstractions;
+using FindTheCode.Download.Abstractions;
 
 namespace FindTheCode.Download.Infrastructure;
 
@@ -6,7 +6,7 @@ namespace FindTheCode.Download.Infrastructure;
 /// Stores tiles as "{n}.png" in a folder. Writes go to a temp file first and are then
 /// renamed, so an interrupted run never leaves a half-written file that looks cached.
 /// </summary>
-public sealed class FileSystemTileStore : ITileStore
+internal sealed class FileSystemTileStore : ITileStore
 {
     private readonly string _directory;
 
@@ -23,10 +23,17 @@ public sealed class FileSystemTileStore : ITileStore
     public async Task SaveAsync(int tileNumber, byte[] content, CancellationToken cancellationToken)
     {
         var finalPath = PathFor(tileNumber);
-        var tempPath = finalPath + ".tmp";
+        var tempPath = $"{finalPath}.{Guid.NewGuid():N}.tmp";   // unique, so concurrent writers never share a temp file
 
-        await File.WriteAllBytesAsync(tempPath, content, cancellationToken);
-        File.Move(tempPath, finalPath, overwrite: true);
+        try
+        {
+            await File.WriteAllBytesAsync(tempPath, content, cancellationToken);
+            File.Move(tempPath, finalPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(tempPath);   // no-op after a successful move; cleans up after a failed or cancelled write
+        }
     }
 
     private string PathFor(int tileNumber) => Path.Combine(_directory, $"{tileNumber}.png");

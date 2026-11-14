@@ -46,6 +46,16 @@ public class BlobTileSourceTests
     }
 
     [Fact]
+    public async Task GetTileAsync_CallerCancels_PassesTokenToHttpAndThrows()
+    {
+        var handler = new ScriptedHttpHandler(ScriptedHttpHandler.Hang());
+        var sut = new BlobTileSource(new HttpClient(handler), new Uri("https://example.test/c/"));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sut.GetTileAsync(1, cts.Token));
+    }
+
+    [Fact]
     public async Task GetTileAsync_NotFound_ThrowsHttpRequestException()
     {
         var handler = new ScriptedHttpHandler(ScriptedHttpHandler.Respond(HttpStatusCode.NotFound));

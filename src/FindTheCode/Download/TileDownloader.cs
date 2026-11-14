@@ -9,7 +9,7 @@ namespace FindTheCode.Download;
 /// A failed tile doesn't stop the run: failures are collected and reported, and the
 /// next run only fetches what is still missing.
 /// </summary>
-public sealed class TileDownloader(ITileSource source, ITileStore store)
+internal sealed class TileDownloader(ITileSource source, ITileStore store)
 {
     public async Task<DownloadResult> DownloadAllAsync(
         DownloadOptions options,
@@ -40,7 +40,9 @@ public sealed class TileDownloader(ITileSource source, ITileStore store)
                     Interlocked.Increment(ref downloaded);
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // Decide by the caller's token, not by exception type: an HTTP timeout is also an
+            // OperationCanceledException, but it's a failure of this tile, not a cancellation of the run.
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 failures.Add(new TileFailure(tileNumber, ex.Message));
             }

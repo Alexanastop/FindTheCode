@@ -54,4 +54,17 @@ public sealed class FileSystemTileStoreTests : IDisposable
         Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
         Assert.Equal([2], await File.ReadAllBytesAsync(Path.Combine(_directory, "1.png")));
     }
+
+    [Fact]
+    public async Task SaveAsync_Cancelled_LeavesNeitherTileNorTempFile()
+    {
+        var sut = new FileSystemTileStore(_directory);
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sut.SaveAsync(3, [1, 2, 3], cts.Token));
+
+        Assert.False(sut.Contains(3));
+        Assert.Empty(Directory.GetFiles(_directory));
+    }
 }

@@ -1,8 +1,6 @@
-﻿using System.Net;
-using FindTheCode.Download;
-using FindTheCode.Download.Abstractions;
+﻿using System.Diagnostics;
+using System.Net;
 using FindTheCode.Download.Infrastructure;
-using FindTheCode.Download.Models;
 using FindTheCode.Tests.TestDoubles;
 using static FindTheCode.Tests.TestDoubles.ScriptedHttpHandler;
 
@@ -10,8 +8,12 @@ namespace FindTheCode.Tests.Download.Infrastructure;
 
 public class RetryHandlerTests
 {
-    private static HttpClient ClientWith(ScriptedHttpHandler inner, int maxAttempts = 4) =>
-        new(new RetryHandler(maxAttempts, baseDelay: TimeSpan.Zero) { InnerHandler = inner });
+    private static HttpClient ClientWith(
+        ScriptedHttpHandler inner,
+        int maxAttempts = 4,
+        TimeSpan? baseDelay = null,
+        TimeSpan? attemptTimeout = null) =>
+        new(new RetryHandler(maxAttempts, baseDelay ?? TimeSpan.Zero, attemptTimeout) { InnerHandler = inner });
 
     [Fact]
     public async Task TransientStatus_RetriesUntilSuccess()
@@ -21,7 +23,7 @@ public class RetryHandlerTests
             Respond(HttpStatusCode.TooManyRequests),
             Respond(HttpStatusCode.OK));
 
-        var response = await ClientWith(inner).GetAsync("https://example.test/x");
+        var response = await ClientWith(inner).GetAsync(new Uri("https://example.test/x"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(3, inner.Calls);
@@ -35,7 +37,7 @@ public class RetryHandlerTests
     {
         var inner = new ScriptedHttpHandler(Respond(status));
 
-        var response = await ClientWith(inner).GetAsync("https://example.test/x");
+        var response = await ClientWith(inner).GetAsync(new Uri("https://example.test/x"));
 
         Assert.Equal(status, response.StatusCode);
         Assert.Equal(1, inner.Calls);
@@ -46,7 +48,7 @@ public class RetryHandlerTests
     {
         var inner = new ScriptedHttpHandler(Respond(HttpStatusCode.InternalServerError));
 
-        var response = await ClientWith(inner, maxAttempts: 3).GetAsync("https://example.test/x");
+        var response = await ClientWith(inner, maxAttempts: 3).GetAsync(new Uri("https://example.test/x"));
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal(3, inner.Calls);
@@ -59,7 +61,7 @@ public class RetryHandlerTests
             Throw(new HttpRequestException("connection reset")),
             Respond(HttpStatusCode.OK));
 
-        var response = await ClientWith(inner).GetAsync("https://example.test/x");
+        var response = await ClientWith(inner).GetAsync(new Uri("https://example.test/x"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(2, inner.Calls);
@@ -70,7 +72,62 @@ public class RetryHandlerTests
     {
         var inner = new ScriptedHttpHandler(Throw(new HttpRequestException("down")));
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => ClientWith(inner, maxAttempts: 2).GetAsync("https://example.test/x"));
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => ClientWith(inner, maxAttempts: 2).GetAsync(new Uri("https://example.test/x")));
         Assert.Equal(2, inner.Calls);
+    }
+
+    [Fact]
+    public async Task AttemptTimesOut_RetriesWithinOverallTimeout()
+    {
+        // First attempt hangs; its own timeout fires and the second attempt succeeds,
+        // well before HttpClient's overall timeout.
+        var inner = new ScriptedHttpHandler(Hang(), Respond(HttpStatusCode.OK));
+        using var client = ClientWith(inner, attemptTimeout: TimeSpan.FromMilliseconds(100));
+        client.Timeout = TimeSpan.FromSeconds(10);
+
+        var response = await client.GetAsync(new Uri("https://example.test/x"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, inner.Calls);
+    }
+
+    [Fact]
+    public async Task EveryAttemptTimesOut_FailsAfterMaxAttempts()
+    {
+        var inner = new ScriptedHttpHandler(Hang());
+        using var client = ClientWith(inner, maxAttempts: 3, attemptTimeout: TimeSpan.FromMilliseconds(50));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync(new Uri("https://example.test/x")));
+        Assert.Equal(3, inner.Calls);
+    }
+
+    [Fact]
+    public async Task CallerCancels_StopsImmediatelyWithoutFurtherRetries()
+    {
+        var inner = new ScriptedHttpHandler(Respond(HttpStatusCode.ServiceUnavailable));
+        using var client = ClientWith(inner, baseDelay: TimeSpan.FromSeconds(30));   // long backoff
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        var stopwatch = Stopwatch.StartNew();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.GetAsync(new Uri("https://example.test/x"), cts.Token));
+
+        Assert.Equal(1, inner.Calls);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(5), $"Took {stopwatch.Elapsed}");
+    }
+
+    [Fact]
+    public async Task RetryAfterHeader_IsHonoured()
+    {
+        var inner = new ScriptedHttpHandler(
+            Respond(HttpStatusCode.TooManyRequests, retryAfter: TimeSpan.FromSeconds(1)),
+            Respond(HttpStatusCode.OK));
+        var stopwatch = Stopwatch.StartNew();
+
+        var response = await ClientWith(inner).GetAsync(new Uri("https://example.test/x"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(stopwatch.Elapsed >= TimeSpan.FromMilliseconds(900), $"Retried after only {stopwatch.Elapsed}");
     }
 }

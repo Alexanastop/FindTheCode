@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using FindTheCode.Download;
 using FindTheCode.Download.Abstractions;
@@ -23,6 +24,7 @@ internal sealed class FakeTileSource(params int[] failingTiles) : ITileSource
 
     public ConcurrentBag<int> Requested { get; } = [];
     public TimeSpan Delay { get; init; } = TimeSpan.Zero;
+    public IReadOnlySet<int> TimingOutTiles { get; init; } = new HashSet<int>();
     public int MaxConcurrentRequests => _maxInFlight;
 
     public async Task<byte[]> GetTileAsync(int tileNumber, CancellationToken cancellationToken)
@@ -36,6 +38,9 @@ internal sealed class FakeTileSource(params int[] failingTiles) : ITileSource
                 await Task.Delay(Delay, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
+
+            if (TimingOutTiles.Contains(tileNumber))
+                throw new TaskCanceledException("The request timed out.", new TimeoutException());   // what HttpClient throws on timeout
 
             return _failingTiles.Contains(tileNumber)
                 ? throw new HttpRequestException($"Simulated failure for tile {tileNumber}")
@@ -78,19 +83,34 @@ internal sealed class RecordingProgress<T> : IProgress<T>
     public void Report(T value) => _reports.Enqueue(value);
 }
 
-/// <summary>HTTP handler that replays a scripted sequence of responses or exceptions.</summary>
-internal sealed class ScriptedHttpHandler(params Func<HttpRequestMessage, HttpResponseMessage>[] steps) : HttpMessageHandler
+/// <summary>HTTP handler that replays a scripted sequence of responses, exceptions or hangs.</summary>
+internal sealed class ScriptedHttpHandler(params Func<CancellationToken, Task<HttpResponseMessage>>[] steps) : HttpMessageHandler
 {
     private int _calls;
 
     public int Calls => _calls;
     public List<Uri> RequestedUris { get; } = [];
 
-    public static Func<HttpRequestMessage, HttpResponseMessage> Respond(HttpStatusCode status, byte[]? body = null) =>
-        _ => new HttpResponseMessage(status) { Content = new ByteArrayContent(body ?? []) };
+    public static Func<CancellationToken, Task<HttpResponseMessage>> Respond(
+        HttpStatusCode status, byte[]? body = null, TimeSpan? retryAfter = null) =>
+        _ =>
+        {
+            var response = new HttpResponseMessage(status) { Content = new ByteArrayContent(body ?? []) };
+            if (retryAfter is { } delay)
+                response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(delay);
+            return Task.FromResult(response);
+        };
 
-    public static Func<HttpRequestMessage, HttpResponseMessage> Throw(Exception exception) =>
-        _ => throw exception;
+    public static Func<CancellationToken, Task<HttpResponseMessage>> Throw(Exception exception) =>
+        _ => Task.FromException<HttpResponseMessage>(exception);
+
+    /// <summary>Never answers; completes only when the request's token is cancelled (simulates a stuck server).</summary>
+    public static Func<CancellationToken, Task<HttpResponseMessage>> Hang() =>
+        async ct =>
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            throw new UnreachableException();
+        };
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -98,6 +118,6 @@ internal sealed class ScriptedHttpHandler(params Func<HttpRequestMessage, HttpRe
         lock (RequestedUris) RequestedUris.Add(request.RequestUri!);
 
         var step = steps[Math.Min(index, steps.Length - 1)];   // last step repeats
-        return Task.FromResult(step(request));
+        return step(cancellationToken);
     }
 }

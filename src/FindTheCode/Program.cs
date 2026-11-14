@@ -11,31 +11,26 @@ var options = new DownloadOptions
 };
 
 using var cts = new CancellationTokenSource();
-Console.CancelKeyPress += (_, e) =>
+ConsoleCancelEventHandler onCancelKey = (_, e) =>
 {
     e.Cancel = true;            // let the downloader stop cleanly instead of killing the process
     cts.Cancel();
 };
-
-using var httpClient = new HttpClient(new RetryHandler { InnerHandler = new HttpClientHandler() })
-{
-    Timeout = TimeSpan.FromSeconds(30),
-};
-
-var store = new FileSystemTileStore(options.OutputDirectory);
-var downloader = new TileDownloader(new BlobTileSource(httpClient, options.ContainerUri), store);
-
-var progress = new Progress<DownloadProgress>(p =>
-{
-    if (p.Completed % 100 == 0 || p.Completed == p.Total)
-        Console.WriteLine($"  {p.Completed}/{p.Total}");
-});
-
-Console.WriteLine($"Downloading {options.TileCount} tiles to {store.DirectoryPath}");
+Console.CancelKeyPress += onCancelKey;
 
 try
 {
-    var result = await downloader.DownloadAllAsync(options, progress, cts.Token);
+    using var httpClient = new HttpClient(new RetryHandler { InnerHandler = new SocketsHttpHandler() })
+    {
+        Timeout = TimeSpan.FromSeconds(60),   // overall limit per tile, including retries
+    };
+
+    var store = new FileSystemTileStore(options.OutputDirectory);
+    var downloader = new TileDownloader(new BlobTileSource(httpClient, options.ContainerUri), store);
+
+    Console.WriteLine($"Downloading {options.TileCount} tiles to {store.DirectoryPath}");
+
+    var result = await downloader.DownloadAllAsync(options, new ConsoleDownloadProgress(Console.Out), cts.Token);
 
     Console.WriteLine($"Downloaded: {result.Downloaded}, already cached: {result.AlreadyCached}, failed: {result.Failures.Count}");
     foreach (var failure in result.Failures)
@@ -43,8 +38,12 @@ try
 
     return result.IsComplete ? 0 : 1;
 }
-catch (OperationCanceledException)
+catch (OperationCanceledException) when (cts.IsCancellationRequested)
 {
     Console.WriteLine("Cancelled. Run again to resume; cached tiles are skipped.");
     return 2;
+}
+finally
+{
+    Console.CancelKeyPress -= onCancelKey;   // before cts is disposed, so a late Ctrl+C can't hit a disposed source
 }

@@ -67,6 +67,22 @@ public class TileDownloaderTests
     }
 
     [Fact]
+    public async Task DownloadAllAsync_TileTimesOut_RecordsFailureAndContinues()
+    {
+        // An HTTP timeout surfaces as TaskCanceledException; it must not be mistaken for a user cancellation.
+        var source = new FakeTileSource { TimingOutTiles = new HashSet<int> { 5 } };
+        var store = new InMemoryTileStore();
+        var sut = new TileDownloader(source, store);
+
+        var result = await sut.DownloadAllAsync(Options(tileCount: 10));
+
+        Assert.Equal(9, result.Downloaded);
+        var failure = Assert.Single(result.Failures);
+        Assert.Equal(5, failure.TileNumber);
+        Assert.Contains("timed out", failure.Reason);
+    }
+
+    [Fact]
     public async Task DownloadAllAsync_ReportsProgressForEveryTileUpToTotal()
     {
         var progress = new RecordingProgress<DownloadProgress>();
