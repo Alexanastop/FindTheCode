@@ -45,6 +45,28 @@ public class TileLoaderTests
     }
 
     [Fact]
+    public async Task LoadAsync_DefaultParallelism_LoadsEverything()
+    {
+        var grid = new GridSize(4, 3);
+        var sut = new TileLoader(new FakeTileImageSource(TileImages.ForGrid(grid)), new TileAnalyzer());
+
+        var set = await sut.LoadAsync(grid);   // maxParallelism = processor count
+
+        Assert.Equal(12, set.Tiles.Count);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]   // -1 would mean "unbounded" to Parallel.ForEachAsync
+    public async Task LoadAsync_NonPositiveParallelism_Throws(int maxParallelism)
+    {
+        var grid = new GridSize(2, 2);
+        var sut = new TileLoader(new FakeTileImageSource(TileImages.ForGrid(grid)), new TileAnalyzer());
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => sut.LoadAsync(grid, maxParallelism));
+    }
+
+    [Fact]
     public async Task LoadAsync_Cancelled_Throws()
     {
         var grid = new GridSize(3, 3);

@@ -67,7 +67,8 @@ Key decisions:
 - **Validation at the edge.** The PNG signature is checked, so an HTML error page is never cached as a
   tile, and invalid options fail fast.
 - **A validated tile set.** `TileSet.Create` rejects tiles that don't fit the grid (wrong count,
-  duplicates, impossible borders, wrong number of corners or edges), so later steps can rely on it.
+  duplicates, mixed tile sizes, impossible borders, wrong number of corners or edges), so later steps
+  can rely on it. A missing or corrupt tile file is reported with its number and path.
   The black threshold is strict (≤ 10) because the photo has very dark edges; see
   [step 2](docs/step-2-data-exploration.md).
 - **The imaging library is behind one class.** PNG decoding uses StbImageSharp (public domain, fully

@@ -11,9 +11,19 @@ namespace FindTheCode.Puzzle;
 /// photo itself has very dark edges (17-30), so this must stay well below that. See
 /// docs/step-2-data-exploration.md.
 /// </param>
-internal sealed class TileAnalyzer(int maxBlackBrightness = TileAnalyzer.DefaultMaxBlackBrightness)
+internal sealed class TileAnalyzer
 {
     public const int DefaultMaxBlackBrightness = 10;
+
+    private readonly int _maxBlackBrightness;
+
+    public TileAnalyzer(int maxBlackBrightness = DefaultMaxBlackBrightness)
+    {
+        // Below 0 nothing is black; at 255 everything is.
+        ArgumentOutOfRangeException.ThrowIfNegative(maxBlackBrightness);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maxBlackBrightness, 254);
+        _maxBlackBrightness = maxBlackBrightness;
+    }
 
     public Tile Analyze(int number, TileImage image)
     {
@@ -35,5 +45,5 @@ internal sealed class TileAnalyzer(int maxBlackBrightness = TileAnalyzer.Default
     }
 
     /// <summary>A side is border only if its whole outer line is black.</summary>
-    private bool IsBorder(Edge edge) => edge.Outer.All(pixel => pixel.Brightness <= maxBlackBrightness);
+    private bool IsBorder(Edge edge) => edge.Outer.All(pixel => pixel.Brightness <= _maxBlackBrightness);
 }

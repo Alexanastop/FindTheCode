@@ -17,8 +17,21 @@ internal sealed class PngTileImageSource(string directory) : ITileImageSource
     public async Task<TileImage> LoadAsync(int tileNumber, CancellationToken cancellationToken)
     {
         var path = Path.Combine(_directory, TileFileName.For(tileNumber));
-        var bytes = await File.ReadAllBytesAsync(path, cancellationToken);   // async I/O; decoding is CPU-bound
+        try
+        {
+            var bytes = await File.ReadAllBytesAsync(path, cancellationToken);   // async I/O; decoding is CPU-bound
+            return Decode(bytes);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Missing, locked or corrupt file: say which tile and what to do, keep the cause.
+            throw new PuzzleDataException(
+                $"Tile {tileNumber} can't be read from {path}: {ex.Message.TrimEnd('.')}. Delete the file and run again to re-download it.", ex);
+        }
+    }
 
+    private static TileImage Decode(byte[] bytes)
+    {
         var decoded = ImageResult.FromMemory(bytes, ColorComponents.RedGreenBlue);   // 3 bytes per pixel, row-major
 
         var pixels = ImmutableArray.CreateBuilder<Rgb>(decoded.Width * decoded.Height);

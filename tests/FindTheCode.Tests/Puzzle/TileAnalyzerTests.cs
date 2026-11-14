@@ -72,6 +72,27 @@ public class TileAnalyzerTests
         Assert.Equal(TileRole.LeftEdge, tile.Role);
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(255)]
+    public void Constructor_ThresholdOutOfRange_Throws(int maxBlackBrightness) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TileAnalyzer(maxBlackBrightness));
+
+    [Theory]
+    [InlineData(0, false)]    // strict: only pure black counts
+    [InlineData(4, false)]
+    [InlineData(5, true)]
+    [InlineData(30, true)]    // too loose for the real photo, but must be honoured
+    public void Analyze_CustomThreshold_IsRespected(int maxBlackBrightness, bool expectBorder)
+    {
+        var sut = new TileAnalyzer(maxBlackBrightness);
+        var image = TileImages.Filled(5, 5, TileImages.Grey, Side.Top, borderColour: new Rgb(5, 3, 0));   // brightness 5
+
+        var tile = sut.Analyze(1, image);
+
+        Assert.Equal(expectBorder ? TileRole.TopEdge : TileRole.Interior, tile.Role);
+    }
+
     [Fact]
     public void Analyze_OneNonBlackPixelOnTheLine_IsNotBorder()
     {

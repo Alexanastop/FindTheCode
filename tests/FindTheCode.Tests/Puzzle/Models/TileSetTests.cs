@@ -25,6 +25,18 @@ public class TileSetTests
         Assert.Equal([2, 3], set.WithRole(TileRole.TopEdge).Select(t => t.Number));
         Assert.Equal([6, 7], set.WithRole(TileRole.Interior).Select(t => t.Number));
         Assert.Empty(set.WithRole(TileRole.Invalid));
+        Assert.Equal((4, 4), (set.TileWidth, set.TileHeight));
+    }
+
+    [Fact]
+    public void Create_TilesOfDifferentSizes_ThrowsNamingTheOddOnes()
+    {
+        var tiles = TilesFor(Grid);
+        tiles[6] = Analyzer.Analyze(7, TileImages.Filled(5, 4, TileImages.Grey));   // interior tile, one pixel wider
+
+        var ex = Assert.Throws<PuzzleDataException>(() => TileSet.Create(Grid, tiles));
+
+        Assert.Contains("tiles differ in size: most are 4x4, others 5x4 (e.g. 7)", ex.Message);
     }
 
     [Fact]

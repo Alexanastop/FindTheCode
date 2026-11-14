@@ -3,8 +3,9 @@ using System.Collections.Frozen;
 namespace FindTheCode.Puzzle.Models;
 
 /// <summary>
-/// All tiles of the puzzle, guaranteed to fit the grid: one tile per number and exactly the
-/// expected count per role. Construct with <see cref="Create"/>; an inconsistent set is rejected.
+/// All tiles of the puzzle, guaranteed to fit the grid: one tile per number, one shared tile size,
+/// and exactly the expected count per role. Construct with <see cref="Create"/>; an inconsistent
+/// set is rejected.
 /// </summary>
 internal sealed class TileSet
 {
@@ -19,6 +20,12 @@ internal sealed class TileSet
 
     public GridSize Grid { get; }
     public IReadOnlyList<Tile> Tiles { get; }
+
+    /// <summary>Width of every tile in pixels (all tiles are guaranteed to share one size).</summary>
+    public int TileWidth => Tiles[0].Image.Width;
+
+    /// <summary>Height of every tile in pixels.</summary>
+    public int TileHeight => Tiles[0].Image.Height;
 
     public IReadOnlyList<Tile> WithRole(TileRole role) => _byRole.TryGetValue(role, out var tiles) ? tiles : [];
 
@@ -40,6 +47,14 @@ internal sealed class TileSet
         if (duplicates.Count > 0)
             problems.Add($"duplicate tile numbers: {string.Join(", ", duplicates)}");
 
+        // Edges are compared index by index, so every tile must have the same size.
+        var sizes = list.GroupBy(t => (t.Image.Width, t.Image.Height)).OrderByDescending(g => g.Count()).ToList();
+        if (sizes.Count > 1)
+        {
+            var odd = sizes.Skip(1).Select(g => $"{g.Key.Width}x{g.Key.Height} (e.g. {string.Join(", ", g.Take(5).Select(t => t.Number))})");
+            problems.Add($"tiles differ in size: most are {sizes[0].Key.Width}x{sizes[0].Key.Height}, others {string.Join("; ", odd)}");
+        }
+
         var byRole = list.GroupBy(t => t.Role).ToFrozenDictionary(g => g.Key, g => (IReadOnlyList<Tile>)[.. g]);
 
         foreach (var role in Enum.GetValues<TileRole>())
@@ -58,6 +73,3 @@ internal sealed class TileSet
             : throw new PuzzleDataException($"Tiles don't fit a {grid.Columns}x{grid.Rows} grid: {string.Join("; ", problems)}.");
     }
 }
-
-/// <summary>The tiles on disk are inconsistent with the expected puzzle.</summary>
-internal sealed class PuzzleDataException(string message) : Exception(message);

@@ -1,3 +1,4 @@
+using FindTheCode.Common;
 using FindTheCode.Puzzle.Infrastructure;
 using FindTheCode.Puzzle.Models;
 using StbImageWriteSharp;
@@ -10,10 +11,12 @@ public sealed class PngTileImageSourceTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    private void WritePng(int tileNumber, int width, int height, byte[] rgb, ColorComponents components = ColorComponents.RedGreenBlue)
+    private string PathFor(int tileNumber) => Path.Combine(_directory, TileFileName.For(tileNumber));
+
+    private void WritePng(int tileNumber, int width, int height, byte[] pixels, ColorComponents components = ColorComponents.RedGreenBlue)
     {
-        using var stream = File.Create(Path.Combine(_directory, $"{tileNumber}.png"));
-        new ImageWriter().WritePng(rgb, width, height, components, stream);
+        using var stream = File.Create(PathFor(tileNumber));
+        new ImageWriter().WritePng(pixels, width, height, components, stream);
     }
 
     [Fact]
@@ -46,10 +49,49 @@ public sealed class PngTileImageSourceTests : IDisposable
     }
 
     [Fact]
-    public async Task LoadAsync_MissingFile_ThrowsFileNotFound()
+    public async Task LoadAsync_MissingFile_ThrowsPuzzleDataExceptionWithTileNumber()
     {
         var sut = new PngTileImageSource(_directory);
 
-        await Assert.ThrowsAsync<FileNotFoundException>(() => sut.LoadAsync(99, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<PuzzleDataException>(() => sut.LoadAsync(99, CancellationToken.None));
+
+        Assert.Contains("Tile 99", ex.Message);
+        Assert.Contains("re-download", ex.Message);
+        Assert.IsType<FileNotFoundException>(ex.InnerException);
+    }
+
+    [Fact]
+    public async Task LoadAsync_CorruptPng_ThrowsPuzzleDataExceptionWithTileNumber()
+    {
+        await File.WriteAllBytesAsync(PathFor(733), [0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);   // PNG signature start, then garbage
+        var sut = new PngTileImageSource(_directory);
+
+        var ex = await Assert.ThrowsAsync<PuzzleDataException>(() => sut.LoadAsync(733, CancellationToken.None));
+
+        Assert.Contains("Tile 733", ex.Message);
+        Assert.Contains(PathFor(733), ex.Message);
+        Assert.NotNull(ex.InnerException);
+    }
+
+    [Fact]
+    public async Task LoadAsync_ImageSmallerThan2x2_ThrowsPuzzleDataException()
+    {
+        WritePng(4, 1, 1, [1, 2, 3]);   // decodes fine, but can't have an outer and inner edge line
+        var sut = new PngTileImageSource(_directory);
+
+        var ex = await Assert.ThrowsAsync<PuzzleDataException>(() => sut.LoadAsync(4, CancellationToken.None));
+
+        Assert.Contains("Tile 4", ex.Message);
+    }
+
+    [Fact]
+    public async Task LoadAsync_Cancelled_ThrowsOperationCanceledNotPuzzleData()
+    {
+        WritePng(1, 2, 2, [.. new byte[12]]);
+        var sut = new PngTileImageSource(_directory);
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sut.LoadAsync(1, cts.Token));
     }
 }
