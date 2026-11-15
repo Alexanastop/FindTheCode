@@ -3,15 +3,20 @@ using FindTheCode.Download.Infrastructure;
 using FindTheCode.Download.Models;
 using FindTheCode.Puzzle;
 using FindTheCode.Puzzle.Infrastructure;
+using FindTheCode.Puzzle.Matching;
 using FindTheCode.Puzzle.Models;
 
 // Composition root: the only place that knows the concrete implementations.
+// Usage: FindTheCode [tilesDirectory] [--compare-metrics]
+var compareMetrics = args.Contains("--compare-metrics", StringComparer.OrdinalIgnoreCase);
+var tilesDirectory = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "tiles";
+
 var grid = new GridSize(columns: 40, rows: 30);
 var options = new DownloadOptions
 {
     ContainerUri = new Uri("https://inversionrecruitment.blob.core.windows.net/find-the-code/"),
     TileCount = grid.TileCount,
-    OutputDirectory = args.Length > 0 ? args[0] : "tiles",
+    OutputDirectory = tilesDirectory,
 };
 
 using var cts = new CancellationTokenSource();
@@ -51,6 +56,25 @@ try
         Console.WriteLine($"  {role,-18} {tileSet.WithRole(role).Count}");
     Console.WriteLine($"Corners: top-left {tileSet.TopLeft.Number}, top-right {tileSet.TopRight.Number}, " +
                       $"bottom-left {tileSet.BottomLeft.Number}, bottom-right {tileSet.BottomRight.Number}");
+
+    // Step 4: edge compatibility with the chosen metric (docs/step-4-edge-matching.md).
+    // --compare-metrics also runs the baseline, to re-check that decision.
+    IEdgeMetric[] metrics = compareMetrics
+        ? [new ColourDifferenceMetric(), new GradientPredictionMetric()]
+        : [new GradientPredictionMetric()];
+
+    Console.WriteLine("Edge matching (best buddies = mutual best matches; ratio = best / second-best cost, lower is clearer):");
+    foreach (var metric in metrics)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var compatibility = EdgeCompatibility.Build(tileSet, metric, cts.Token);
+        var quality = MatchQualityAnalyzer.Measure(tileSet, compatibility);
+        stopwatch.Stop();
+
+        Console.WriteLine($"  {metric.Name} ({stopwatch.Elapsed.TotalSeconds:F1}s)");
+        foreach (var q in quality)
+            Console.WriteLine($"    {q.Direction,-10} best buddies {q.BestBuddies}/{q.TruePairs} ({q.BestBuddyShare:P1}), median ratio {q.MedianRatio:F3}, 90th pct {q.P90Ratio:F3}");
+    }
 
     return 0;
 }

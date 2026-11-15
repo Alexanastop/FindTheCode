@@ -11,7 +11,8 @@ black border, which identifies the edge and corner tiles.
 | 1 | Download the 1200 tiles | ✅ Done |
 | 2 | Explore the data ([findings](docs/step-2-data-exploration.md)) | ✅ Done |
 | 3 | Load tiles, extract edges, classify border tiles | ✅ Done |
-| 4–5 | Edge similarity and placement | ⏳ Next |
+| 4 | Edge similarity ([comparison](docs/step-4-edge-matching.md)) | ✅ Done |
+| 5 | Placement | ⏳ Next |
 | 6–7 | Compose the image, refine | ⏳ |
 
 ## Run
@@ -19,6 +20,7 @@ black border, which identifies the edge and corner tiles.
 ```bash
 dotnet run --project src/FindTheCode            # downloads to ./tiles
 dotnet run --project src/FindTheCode -- D:\tiles # custom folder
+dotnet run --project src/FindTheCode -- --compare-metrics   # also print the baseline edge metric
 ```
 
 Runs are resumable: tiles already on disk are skipped. Ctrl+C stops cleanly.
@@ -50,6 +52,8 @@ src/FindTheCode/
     Abstractions/                 ITileImageSource
     Models/                       Rgb, TileImage, Edge, Side, TileRole, Tile, GridSize, TileSet
     Infrastructure/               PNG decoding (the only class that knows the imaging library)
+    Matching/                     IEdgeMetric (colour difference, gradient prediction),
+                                  EdgeCompatibility (all-pairs cost table), MatchQuality
   Common/                         tile file naming shared by download and puzzle
 tests/FindTheCode.Tests/          mirrors src/
 ```
@@ -74,6 +78,10 @@ Key decisions:
 - **The imaging library is behind one class.** PNG decoding uses StbImageSharp (public domain, fully
   managed). ImageSharp was rejected: 3.2+/4.x need a licence key for Release builds, and 3.1.x has
   known vulnerabilities that fail the build under NuGet audit.
+- **Edge metrics are a strategy (`IEdgeMetric`), chosen by measurement.** Two real alternatives exist,
+  and they were compared on the real tiles without ground truth (best buddies, best ÷ second-best
+  ratio). Gradient prediction won: 97.5% best buddies against 94%. See
+  [step 4](docs/step-4-edge-matching.md).
 - **No DDD.** There's no business domain here (no invariants, lifecycle or bounded contexts), so
   aggregates and repositories would be over-engineering. The puzzle core will use value objects
   (`record`) and names from the problem instead.
