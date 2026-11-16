@@ -83,6 +83,17 @@ public class TileSetTests
     }
 
     [Fact]
+    public void Create_NumberOutsideOneToN_Throws()
+    {
+        var tiles = TilesFor(Grid);
+        tiles[11] = Analyzer.Analyze(99, TileImages.Filled(4, 4, TileImages.Grey, Side.Bottom | Side.Right));   // 99 instead of 12
+
+        var ex = Assert.Throws<PuzzleDataException>(() => TileSet.Create(Grid, tiles));
+
+        Assert.Contains("tile numbers outside 1..12: 99", ex.Message);
+    }
+
+    [Fact]
     public void Create_DuplicateNumbers_Throws()
     {
         var tiles = TilesFor(Grid);

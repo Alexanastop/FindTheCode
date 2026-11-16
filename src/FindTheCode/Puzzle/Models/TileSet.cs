@@ -47,6 +47,11 @@ internal sealed class TileSet
         if (duplicates.Count > 0)
             problems.Add($"duplicate tile numbers: {string.Join(", ", duplicates)}");
 
+        // Matching and solving index tiles by number - 1, so numbers must be exactly 1..N.
+        var outOfRange = list.Where(t => t.Number > grid.TileCount).Select(t => t.Number).Take(5).ToList();
+        if (outOfRange.Count > 0)
+            problems.Add($"tile numbers outside 1..{grid.TileCount}: {string.Join(", ", outOfRange)}");
+
         // Edges are compared index by index, so every tile must have the same size.
         var sizes = list.GroupBy(t => (t.Image.Width, t.Image.Height)).OrderByDescending(g => g.Count()).ToList();
         if (sizes.Count > 1)

@@ -36,39 +36,19 @@ internal static class MatchQualityAnalyzer
         var ratios = new List<double>(firsts.Count);
         foreach (var first in firsts)
         {
-            var (best, bestCost, secondBestCost) = TwoLowest(seconds, s => s == first ? EdgeCompatibility.Impossible : cost(first, s));
-            bestSecondOf[first] = best;
-            ratios.Add(secondBestCost == 0 ? 1 : (double)bestCost / secondBestCost);
+            var ranking = PartnerRanking.Of(seconds, s => s == first ? EdgeCompatibility.Impossible : cost(first, s));
+            bestSecondOf[first] = ranking.Best;
+            ratios.Add(ranking.SecondCost == 0 ? 1 : (double)ranking.BestCost / ranking.SecondCost);
         }
 
         var bestFirstOf = seconds.ToDictionary(
             second => second,
-            second => TwoLowest(firsts, f => f == second ? EdgeCompatibility.Impossible : cost(f, second)).Best);
+            second => PartnerRanking.Of(firsts, f => f == second ? EdgeCompatibility.Impossible : cost(f, second)).Best);
 
         var buddies = bestSecondOf.Count(kv => bestFirstOf.TryGetValue(kv.Value, out var back) && back == kv.Key);
 
         ratios.Sort();
         return new MatchQuality(direction, buddies, truePairs, Percentile(ratios, 0.5), Percentile(ratios, 0.9));
-    }
-
-    private static (int Best, long BestCost, long SecondCost) TwoLowest(List<int> candidates, Func<int, long> cost)
-    {
-        int best = 0;
-        long bestCost = long.MaxValue, secondCost = long.MaxValue;
-        foreach (var candidate in candidates)
-        {
-            var c = cost(candidate);
-            if (c < bestCost)
-            {
-                (secondCost, bestCost, best) = (bestCost, c, candidate);
-            }
-            else if (c < secondCost)
-            {
-                secondCost = c;
-            }
-        }
-
-        return (best, bestCost, secondCost);
     }
 
     private static double Percentile(List<double> sorted, double p) =>

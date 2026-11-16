@@ -35,8 +35,9 @@ colour-difference baseline and prints both, to re-check the decision below.
 There's no ground truth yet, so `MatchQuality` uses two answer-free signals:
 
 - **Best buddies:** pairs (A, B) where B is A's cheapest neighbour *and* A is B's. Mutual best
-  matches are almost always right; the ideal is the number of true seams (1170 horizontal,
-  1160 vertical).
+  matches are almost always right. That was an assumption from the literature until the puzzle was
+  solved; checked against the answer, 2271 of 2272 are true neighbours (99.96%, see step 5). The
+  ideal is the number of true seams (1170 horizontal, 1160 vertical).
 - **Ratio** best ÷ second-best cost per tile: lower means a clearer winner.
 
 | Metric | Horizontal best buddies | Vertical best buddies | Median ratio (h / v) | 90th pct ratio (h / v) |

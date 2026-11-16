@@ -487,3 +487,6 @@ $RECYCLE.BIN/
 # Personal files that live next to the solution
 *.pdf
 
+# Solver output (recreated by running the app)
+**/arrangement.csv
+

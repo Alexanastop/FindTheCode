@@ -24,4 +24,30 @@ internal sealed record GridSize
         TileRole.Invalid => 0,
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
     };
+
+    /// <summary>The role a tile must have to sit at <paramref name="position"/>.</summary>
+    public TileRole RoleAt(GridPosition position)
+    {
+        if (!Contains(position))
+            throw new ArgumentOutOfRangeException(nameof(position), position, $"Outside the {Columns}x{Rows} grid.");
+
+        var sides = (position.Row == 0 ? Side.Top : Side.None)
+            | (position.Row == Rows - 1 ? Side.Bottom : Side.None)
+            | (position.Column == 0 ? Side.Left : Side.None)
+            | (position.Column == Columns - 1 ? Side.Right : Side.None);
+        return TileRoles.FromBlackSides(sides);
+    }
+
+    public bool Contains(GridPosition position) =>
+        position.Column >= 0 && position.Column < Columns && position.Row >= 0 && position.Row < Rows;
+
+    /// <summary>All positions, row by row.</summary>
+    public IEnumerable<GridPosition> Positions()
+    {
+        for (var row = 0; row < Rows; row++)
+        {
+            for (var column = 0; column < Columns; column++)
+                yield return new GridPosition(column, row);
+        }
+    }
 }
