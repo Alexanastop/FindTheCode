@@ -1,0 +1,48 @@
+name: Integration
+
+# The real-puzzle regression test: downloads the 1200 tiles from the public blob container,
+# solves, and compares with tests/FindTheCode.Tests/Integration/expected-arrangement.csv.
+# Not on every push (it depends on an external service); on PRs to main, weekly, and on demand.
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"   # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # The tests cache tiles in <temp>/FindTheCode-tiles; keep them between runs.
+      - name: Cache tiles
+        uses: actions/cache@v6
+        with:
+          path: /tmp/FindTheCode-tiles
+          key: find-the-code-tiles-v1
+
+      - name: Build
+        run: dotnet build FindTheCode.slnx --configuration Release
+
+      - name: Integration tests
+        run: >
+          dotnet test --solution FindTheCode.slnx --no-build --configuration Release
+          --filter-trait "Category=Integration" --report-trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-results
+          path: TestResults

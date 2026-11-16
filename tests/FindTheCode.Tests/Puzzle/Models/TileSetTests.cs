@@ -83,6 +83,10 @@ public class TileSetTests
     }
 
     [Fact]
+    public void Create_NullTiles_ThrowsArgumentNull() =>
+        Assert.Throws<ArgumentNullException>(() => TileSet.Create(Grid, null!));
+
+    [Fact]
     public void Create_NumberOutsideOneToN_Throws()
     {
         var tiles = TilesFor(Grid);

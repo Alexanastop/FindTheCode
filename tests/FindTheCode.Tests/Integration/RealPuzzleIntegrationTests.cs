@@ -5,14 +5,13 @@ using FindTheCode.Puzzle;
 using FindTheCode.Puzzle.Infrastructure;
 using FindTheCode.Puzzle.Matching;
 using FindTheCode.Puzzle.Models;
-using Xunit.Abstractions;
 
 namespace FindTheCode.Tests.Integration;
 
 /// <summary>
 /// Regression test on the real puzzle: downloads the 1200 tiles (cached in %TEMP% between runs),
 /// solves, and compares with the arrangement verified by eye (the image shows the number 105).
-/// Excluded from CI with <c>--filter "Category!=Integration"</c>.
+/// Runs in the Integration workflow (PRs to main, weekly, on demand), not in the per-push CI.
 /// </summary>
 [Trait("Category", "Integration")]
 public class RealPuzzleIntegrationTests(ITestOutputHelper output)

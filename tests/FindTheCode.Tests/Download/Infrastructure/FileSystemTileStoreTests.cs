@@ -1,4 +1,4 @@
-﻿using FindTheCode.Download;
+using FindTheCode.Download;
 using FindTheCode.Download.Abstractions;
 using FindTheCode.Download.Infrastructure;
 using FindTheCode.Download.Models;
@@ -41,6 +41,27 @@ public sealed class FileSystemTileStoreTests : IDisposable
 
         Assert.True(sut.Contains(7));
         Assert.Equal(content, await File.ReadAllBytesAsync(Path.Combine(_directory, "7.png")));
+    }
+
+    [Fact]
+    public async Task Remove_DeletesTheTileSoItIsDownloadedAgain()
+    {
+        var sut = new FileSystemTileStore(_directory);
+        await sut.SaveAsync(5, [1, 2, 3], CancellationToken.None);
+
+        sut.Remove(5);
+
+        Assert.False(sut.Contains(5));
+    }
+
+    [Fact]
+    public void Remove_MissingTile_IsANoOp()
+    {
+        var sut = new FileSystemTileStore(_directory);
+
+        sut.Remove(42);
+
+        Assert.False(sut.Contains(42));
     }
 
     [Fact]

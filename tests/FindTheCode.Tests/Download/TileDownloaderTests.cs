@@ -1,4 +1,4 @@
-﻿using FindTheCode.Download;
+using FindTheCode.Download;
 using FindTheCode.Download.Abstractions;
 using FindTheCode.Download.Infrastructure;
 using FindTheCode.Download.Models;

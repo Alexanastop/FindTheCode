@@ -1,0 +1,7 @@
+# One line-ending convention for everyone, matching .editorconfig (end_of_line = crlf),
+# regardless of each machine's core.autocrlf. The repository itself stores LF.
+* text=auto eol=crlf
+
+# Never touch binary files.
+*.png binary
+*.pdf binary

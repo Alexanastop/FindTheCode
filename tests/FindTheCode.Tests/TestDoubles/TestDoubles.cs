@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using FindTheCode.Download;
@@ -72,6 +72,14 @@ internal sealed class InMemoryTileStore : ITileStore
     {
         Tiles[tileNumber] = content;
         return Task.CompletedTask;
+    }
+
+    public List<int> Removed { get; } = [];
+
+    public void Remove(int tileNumber)
+    {
+        Tiles.TryRemove(tileNumber, out _);
+        Removed.Add(tileNumber);
     }
 }
 

@@ -37,6 +37,7 @@ internal sealed class TileSet
     public static TileSet Create(GridSize grid, IEnumerable<Tile> tiles)
     {
         ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(tiles);
         var list = tiles.OrderBy(t => t.Number).ToList();
         var problems = new List<string>();
 

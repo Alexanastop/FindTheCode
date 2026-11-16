@@ -10,6 +10,11 @@ namespace FindTheCode.Puzzle.Infrastructure;
 /// Reads tile PNGs from a folder. The only class that knows the imaging library (StbImageSharp:
 /// public domain, fully managed, no native dependencies, no licence key).
 /// </summary>
+/// <remarks>
+/// Only failures that are about the file become <see cref="CorruptTileException"/> (which the app
+/// repairs by downloading the tile again): disk errors, and anything the decoder throws for bad
+/// data. Exceptions from this class's own code are bugs and are not disguised as bad tiles.
+/// </remarks>
 internal sealed class PngTileImageSource(string directory) : ITileImageSource
 {
     private readonly string _directory = Path.GetFullPath(directory);
@@ -17,22 +22,30 @@ internal sealed class PngTileImageSource(string directory) : ITileImageSource
     public async Task<TileImage> LoadAsync(int tileNumber, CancellationToken cancellationToken)
     {
         var path = Path.Combine(_directory, TileFileName.For(tileNumber));
+
+        byte[] bytes;
         try
         {
-            var bytes = await File.ReadAllBytesAsync(path, cancellationToken);   // async I/O; decoding is CPU-bound
-            return Decode(bytes);
+            bytes = await File.ReadAllBytesAsync(path, cancellationToken);   // async I/O; decoding is CPU-bound
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw Corrupt(tileNumber, path, ex.Message, ex);
+        }
+
+        ImageResult decoded;
+        try
+        {
+            decoded = ImageResult.FromMemory(bytes, ColorComponents.RedGreenBlue);   // 3 bytes per pixel, row-major
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Missing, locked or corrupt file: say which tile and what to do, keep the cause.
-            throw new PuzzleDataException(
-                $"Tile {tileNumber} can't be read from {path}: {ex.Message.TrimEnd('.')}. Delete the file and run again to re-download it.", ex);
+            // Third-party boundary: StbImageSharp reports bad data with plain exceptions.
+            throw Corrupt(tileNumber, path, ex.Message, ex);
         }
-    }
 
-    private static TileImage Decode(byte[] bytes)
-    {
-        var decoded = ImageResult.FromMemory(bytes, ColorComponents.RedGreenBlue);   // 3 bytes per pixel, row-major
+        if (decoded.Width < 2 || decoded.Height < 2)
+            throw Corrupt(tileNumber, path, $"the image is {decoded.Width}x{decoded.Height}, too small to have edges", null);
 
         var pixels = ImmutableArray.CreateBuilder<Rgb>(decoded.Width * decoded.Height);
         for (var i = 0; i < decoded.Data.Length; i += 3)
@@ -40,4 +53,7 @@ internal sealed class PngTileImageSource(string directory) : ITileImageSource
 
         return new TileImage(decoded.Width, decoded.Height, pixels.MoveToImmutable());
     }
+
+    private static CorruptTileException Corrupt(int tileNumber, string path, string reason, Exception? cause) =>
+        new(tileNumber, $"Tile {tileNumber} can't be read from {path}: {reason.TrimEnd('.')}.", cause);
 }

@@ -14,7 +14,7 @@ black border, which identifies the edge and corner tiles.
 | 4 | Edge similarity ([comparison](docs/step-4-edge-matching.md)) | ✅ Done |
 | 5 | Placement ([approaches and results](docs/step-5-placement.md)): the number is **105** | ✅ Done |
 | 6 | Compose the image ([details](docs/step-6-composition.md)): `solution.png` | ✅ Done |
-| 7 | Refine | ⏳ Next |
+| 7 | Overall review and refinements ([findings](docs/step-7-review.md)) | ✅ Done |
 
 ## Run
 
@@ -24,7 +24,8 @@ dotnet run --project src/FindTheCode -- my-tiles --output results/arrangement.cs
 dotnet run --project src/FindTheCode -- --compare-metrics      # also print the baseline edge metric
 ```
 
-Runs are resumable: tiles already on disk are skipped. Ctrl+C stops cleanly.
+Runs are resumable: tiles already on disk are skipped, and a cached tile that turns out to be
+corrupt is downloaded again automatically. Ctrl+C stops cleanly.
 After downloading, the app loads every tile, extracts its edges and classifies it by its black
 border (corner, edge or interior), and checks that the counts fit the 40 × 30 grid. It then builds
 the edge cost table, solves the arrangement and saves `output/arrangement.csv` (or `--output`) and
@@ -37,15 +38,18 @@ written (the message names the file, for example one open in an image viewer).
 ## Test
 
 ```bash
-dotnet test FindTheCode.slnx --filter "Category!=Integration"   # unit tests (run in CI)
-dotnet test FindTheCode.slnx --filter "Category=Integration"    # real blob + real-puzzle regression test
+dotnet test --solution FindTheCode.slnx --filter-not-trait "Category=Integration"   # unit tests (CI, every push)
+dotnet test --solution FindTheCode.slnx --filter-trait "Category=Integration"       # real blob + real-puzzle regression
+dotnet test --solution FindTheCode.slnx --coverage --coverage-output-format cobertura  # with code coverage
 ```
 
 ## Design
 
 ```
 src/FindTheCode/
-  Program.cs                      composition root: wiring, arguments, console output
+  Program.cs                      composition root: arguments and wiring only
+  PuzzleRun.cs                    steps 1-6 end to end, with self-repair of corrupt cached tiles
+  ConsoleReport.cs                everything printed about a run
   CommandLineOptions.cs, ExitCode.cs, AppFailure.cs (expected exceptions -> message + exit code)
   Download/
     TileDownloader.cs             parallel download, skip cached, collect failures
@@ -105,4 +109,7 @@ Key decisions:
   (`record`) and names from the problem instead.
 
 Build settings live in `Directory.Build.props`: nullable enabled, warnings as errors and
-`latest-recommended` analyzers. Code style lives in `.editorconfig`.
+`latest-recommended` analyzers. Code style lives in `.editorconfig` and line endings in
+`.gitattributes`; CI fails on formatting drift (`dotnet format --verify-no-changes`). Tests use xUnit
+v3 on Microsoft.Testing.Platform (`global.json`). CI reports code coverage, and a separate
+Integration workflow runs the real-puzzle regression test on PRs to `main`, weekly and on demand.

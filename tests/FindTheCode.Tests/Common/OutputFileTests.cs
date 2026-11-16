@@ -62,8 +62,7 @@ public sealed class OutputFileTests : IDisposable
     [Fact]
     public async Task WriteAtomically_TargetLockedByAnotherProgram_FailsWithADiskErrorAndNoTemp()
     {
-        if (!OperatingSystem.IsWindows())
-            return;   // only Windows locks open files; Linux (CI) lets the rename through
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows locks open files; Linux (CI) lets the rename through");
 
         var path = Path.Combine(_directory, "locked.txt");
         await File.WriteAllTextAsync(path, "in use");

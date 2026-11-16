@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Net;
 using FindTheCode.Download.Infrastructure;
 using FindTheCode.Tests.TestDoubles;
@@ -14,6 +14,31 @@ public class RetryHandlerTests
         TimeSpan? baseDelay = null,
         TimeSpan? attemptTimeout = null) =>
         new(new RetryHandler(maxAttempts, baseDelay ?? TimeSpan.Zero, attemptTimeout) { InnerHandler = inner });
+
+    [Theory]
+    [InlineData(0)]     // used to retry a 503 forever: "last attempt" was never reached
+    [InlineData(-1)]
+    public void Constructor_NoAttempts_Throws(int maxAttempts) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RetryHandler(maxAttempts));
+
+    [Fact]
+    public void Constructor_NegativeOrZeroTimings_Throw()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RetryHandler(baseDelay: TimeSpan.FromSeconds(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RetryHandler(attemptTimeout: TimeSpan.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RetryHandler(maxDelay: TimeSpan.FromSeconds(-1)));
+    }
+
+    [Fact]
+    public async Task SingleAttempt_TransientStatus_IsReturnedWithoutRetry()
+    {
+        var inner = new ScriptedHttpHandler(Respond(HttpStatusCode.ServiceUnavailable));
+
+        var response = await ClientWith(inner, maxAttempts: 1).GetAsync(new Uri("https://example.test/x"));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(1, inner.Calls);
+    }
 
     [Fact]
     public async Task TransientStatus_RetriesUntilSuccess()

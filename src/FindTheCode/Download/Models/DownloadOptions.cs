@@ -1,4 +1,4 @@
-﻿namespace FindTheCode.Download.Models;
+namespace FindTheCode.Download.Models;
 
 /// <summary>Settings for downloading the puzzle tiles. Invalid values fail fast at construction.</summary>
 internal sealed record DownloadOptions

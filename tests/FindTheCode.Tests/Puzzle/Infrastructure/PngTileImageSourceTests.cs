@@ -49,37 +49,39 @@ public sealed class PngTileImageSourceTests : IDisposable
     }
 
     [Fact]
-    public async Task LoadAsync_MissingFile_ThrowsPuzzleDataExceptionWithTileNumber()
+    public async Task LoadAsync_MissingFile_ThrowsCorruptTileWithTileNumber()
     {
         var sut = new PngTileImageSource(_directory);
 
-        var ex = await Assert.ThrowsAsync<PuzzleDataException>(() => sut.LoadAsync(99, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<CorruptTileException>(() => sut.LoadAsync(99, CancellationToken.None));
 
         Assert.Contains("Tile 99", ex.Message);
-        Assert.Contains("re-download", ex.Message);
+        Assert.Equal(99, ex.TileNumber);
+        Assert.Contains(PathFor(99), ex.Message);   // the app re-downloads it; if that fails too, the user sees which file
         Assert.IsType<FileNotFoundException>(ex.InnerException);
     }
 
     [Fact]
-    public async Task LoadAsync_CorruptPng_ThrowsPuzzleDataExceptionWithTileNumber()
+    public async Task LoadAsync_CorruptPng_ThrowsCorruptTileWithTileNumber()
     {
         await File.WriteAllBytesAsync(PathFor(733), [0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);   // PNG signature start, then garbage
         var sut = new PngTileImageSource(_directory);
 
-        var ex = await Assert.ThrowsAsync<PuzzleDataException>(() => sut.LoadAsync(733, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<CorruptTileException>(() => sut.LoadAsync(733, CancellationToken.None));
 
         Assert.Contains("Tile 733", ex.Message);
+        Assert.Equal(733, ex.TileNumber);
         Assert.Contains(PathFor(733), ex.Message);
         Assert.NotNull(ex.InnerException);
     }
 
     [Fact]
-    public async Task LoadAsync_ImageSmallerThan2x2_ThrowsPuzzleDataException()
+    public async Task LoadAsync_ImageSmallerThan2x2_ThrowsCorruptTile()
     {
         WritePng(4, 1, 1, [1, 2, 3]);   // decodes fine, but can't have an outer and inner edge line
         var sut = new PngTileImageSource(_directory);
 
-        var ex = await Assert.ThrowsAsync<PuzzleDataException>(() => sut.LoadAsync(4, CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<CorruptTileException>(() => sut.LoadAsync(4, CancellationToken.None));
 
         Assert.Contains("Tile 4", ex.Message);
     }

@@ -41,8 +41,7 @@ public sealed class PuzzleOutputTests : IDisposable
     [Fact]
     public async Task SaveAsync_ImageOpenInAViewer_FailsAsAnOutputError()
     {
-        if (!OperatingSystem.IsWindows())
-            return;   // only Windows locks open files
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows locks open files");
 
         var result = await SolvedSyntheticPuzzleAsync();
         var png = Path.Combine(_directory, "solution.png");

@@ -14,28 +14,40 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
       - name: Restore
         run: dotnet restore FindTheCode.slnx
 
+      - name: Check formatting (.editorconfig)
+        run: dotnet format FindTheCode.slnx --verify-no-changes --no-restore
+
       - name: Build (warnings as errors)
         run: dotnet build FindTheCode.slnx --no-restore --configuration Release
 
-      - name: Unit tests
+      - name: Unit tests with coverage
         run: >
-          dotnet test FindTheCode.slnx --no-build --configuration Release
-          --filter "Category!=Integration"
-          --logger "trx;LogFileName=test-results.trx"
+          dotnet test --solution FindTheCode.slnx --no-build --configuration Release
+          --filter-not-trait "Category=Integration"
+          --report-trx --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
           --results-directory TestResults
 
-      - name: Upload test results
+      - name: Coverage summary
         if: always()
-        uses: actions/upload-artifact@v4
+        run: |
+          file=$(find TestResults -name coverage.cobertura.xml | head -n 1)
+          if [ -n "$file" ]; then
+            rate=$(grep -o 'line-rate="[0-9.]*"' "$file" | head -n 1 | grep -o '[0-9.]*')
+            echo "### Line coverage: $(awk "BEGIN { printf \"%.1f%%\", $rate * 100 }")" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload test results and coverage
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: TestResults

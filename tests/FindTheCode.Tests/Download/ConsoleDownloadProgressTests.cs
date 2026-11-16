@@ -17,4 +17,10 @@ public class ConsoleDownloadProgressTests
         var lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(["  5/12", "  10/12", "  12/12"], lines);
     }
+
+    [Theory]
+    [InlineData(0)]    // used to divide by zero on the first report
+    [InlineData(-5)]
+    public void Constructor_NonPositiveInterval_Throws(int every) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ConsoleDownloadProgress(TextWriter.Null, every));
 }

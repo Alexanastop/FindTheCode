@@ -4,7 +4,7 @@ namespace FindTheCode.Tests.Integration;
 
 /// <summary>
 /// Talks to the real blob container. Excluded from CI with:
-/// <c>dotnet test --filter "Category!=Integration"</c>.
+/// <c>dotnet test --solution FindTheCode.slnx --filter-not-trait "Category=Integration"</c>.
 /// </summary>
 [Trait("Category", "Integration")]
 public class BlobTileSourceIntegrationTests

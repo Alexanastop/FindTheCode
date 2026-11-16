@@ -37,5 +37,7 @@ internal sealed class FileSystemTileStore : ITileStore
         }
     }
 
+    public void Remove(int tileNumber) => File.Delete(PathFor(tileNumber));   // no-op if it isn't there
+
     private string PathFor(int tileNumber) => Path.Combine(_directory, TileFileName.For(tileNumber));
 }

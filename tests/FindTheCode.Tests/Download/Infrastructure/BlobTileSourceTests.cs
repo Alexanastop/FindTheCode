@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using FindTheCode.Download;
 using FindTheCode.Download.Abstractions;
 using FindTheCode.Download.Infrastructure;
