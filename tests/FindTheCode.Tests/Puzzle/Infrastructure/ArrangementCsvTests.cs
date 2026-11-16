@@ -33,6 +33,26 @@ public class ArrangementCsvTests
     }
 
     [Fact]
+    public async Task SaveAsync_CreatesTheFolderAndRoundTrips()
+    {
+        var (puzzle, truth) = SyntheticPuzzle.CreateShuffled(new GridSize(3, 2), tileSize: 4, SyntheticPuzzle.LinearPicture, shuffleSeed: 13);
+        var folder = Directory.CreateTempSubdirectory("FindTheCodeTests").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "missing", "arrangement.csv");
+
+            await ArrangementCsv.SaveAsync(new PuzzleSolution(puzzle, truth), path);
+
+            using var reader = File.OpenText(path);
+            Assert.Equal(truth.Count, ArrangementCsv.Read(reader).Count);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Read_SkipsBlankLinesAndSpaces()
     {
         var read = ArrangementCsv.Read(new StringReader("1, 2\n\n3,4\n"));

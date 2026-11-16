@@ -28,6 +28,8 @@ public class PuzzlePipelineTests
         Assert.Equal("gradient prediction", result.Compatibility.MetricName);
         Assert.All(truth, kv => Assert.Equal(kv.Value, result.Solution.TileAt(kv.Key)));
         Assert.Equal(result.Solution.Grid.Columns * (Grid.Rows - 1) + ((Grid.Columns - 1) * Grid.Rows), result.Report.Seams);
+        Assert.Equal((48, 36), (result.Image.Width, result.Image.Height));   // 8x6 tiles of 6px
+        Assert.Equal(SyntheticPuzzle.WavePicture(10, 10), result.Image[10, 10]);
     }
 
     [Fact]

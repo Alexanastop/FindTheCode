@@ -7,15 +7,17 @@ public class CommandLineOptionsTests
     {
         var options = CommandLineOptions.Parse([]);
 
-        Assert.Equal(new CommandLineOptions("tiles", "arrangement.csv", CompareMetrics: false), options);
+        Assert.Equal(
+            new CommandLineOptions("tiles", Path.Combine("output", "arrangement.csv"), Path.Combine("output", "solution.png"), CompareMetrics: false),
+            options);
     }
 
     [Fact]
     public void Parse_AllOptionsInAnyOrder()
     {
-        var options = CommandLineOptions.Parse(["--compare-metrics", @"D:\tiles", "--output", "out.csv"]);
+        var options = CommandLineOptions.Parse(["--image", "105.png", "--compare-metrics", @"D:\tiles", "--output", "out.csv"]);
 
-        Assert.Equal(new CommandLineOptions(@"D:\tiles", "out.csv", CompareMetrics: true), options);
+        Assert.Equal(new CommandLineOptions(@"D:\tiles", "out.csv", "105.png", CompareMetrics: true), options);
     }
 
     [Fact]
@@ -24,17 +26,20 @@ public class CommandLineOptionsTests
         // Regression: the arrangement used to go to "<tiles>/..", i.e. D:\ for D:\tiles.
         var options = CommandLineOptions.Parse([@"D:\tiles"]);
 
-        Assert.Equal("arrangement.csv", options.OutputPath);
+        Assert.Equal(CommandLineOptions.DefaultArrangementPath, options.OutputPath);
+        Assert.StartsWith(CommandLineOptions.DefaultOutputFolder, options.ImagePath, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("--output")]
     [InlineData("--output", "--compare-metrics")]
-    public void Parse_OutputWithoutPath_Throws(params string[] args)
+    [InlineData("--image")]
+    [InlineData("--image", "--output", "x.csv")]
+    public void Parse_FileOptionWithoutPath_Throws(params string[] args)
     {
         var ex = Assert.Throws<ArgumentException>(() => CommandLineOptions.Parse(args));
 
-        Assert.Contains("--output needs a file path", ex.Message);
+        Assert.Contains($"{args[0]} needs a file path", ex.Message);
     }
 
     [Fact]

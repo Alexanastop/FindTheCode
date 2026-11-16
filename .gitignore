@@ -487,6 +487,6 @@ $RECYCLE.BIN/
 # Personal files that live next to the solution
 *.pdf
 
-# Solver output (recreated by running the app)
-**/arrangement.csv
+# App output: arrangement.csv and solution.png (CommandLineOptions.DefaultOutputFolder)
+**/output/
 

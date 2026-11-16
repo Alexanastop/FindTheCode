@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using FindTheCode.Puzzle.Composing;
 using FindTheCode.Puzzle.Matching;
 using FindTheCode.Puzzle.Models;
 using FindTheCode.Puzzle.Solving;
@@ -15,10 +16,12 @@ internal sealed record PuzzleRunResult(
     IReadOnlyList<MetricEvaluation> MetricEvaluations,
     PuzzleSolution Solution,
     SolutionReport Report,
-    TimeSpan SolveTime);
+    TimeSpan SolveTime,
+    ComposedImage Image);
 
 /// <summary>
-/// Steps 3–5 in order: load and classify the tiles, build the edge cost table, and solve.
+/// Steps 3–6 in order: load and classify the tiles, build the edge cost table, solve, and
+/// compose the picture. Saving files is left to the caller.
 /// Keeps <c>Program</c> to wiring and output, and makes the whole flow testable with fakes.
 /// </summary>
 /// <param name="metric">The metric the solution is built with.</param>
@@ -43,7 +46,9 @@ internal sealed class PuzzlePipeline(TileLoader loader, IEdgeMetric metric, IRea
         var report = SolutionReport.Analyze(solution, compatibility);
         stopwatch.Stop();
 
-        return new PuzzleRunResult(tileSet, compatibility, evaluations, solution, report, stopwatch.Elapsed);
+        var image = ImageComposer.Compose(solution);
+
+        return new PuzzleRunResult(tileSet, compatibility, evaluations, solution, report, stopwatch.Elapsed, image);
     }
 
     private static (EdgeCompatibility Compatibility, MetricEvaluation Evaluation) Evaluate(

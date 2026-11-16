@@ -9,7 +9,7 @@ using FindTheCode.Puzzle.Models;
 using FindTheCode.Puzzle.Solving;
 
 // Composition root: wiring, arguments and console output only. The work happens in
-// TileDownloader (step 1) and PuzzlePipeline (steps 3-5).
+// TileDownloader (step 1) and PuzzlePipeline (steps 3-6).
 CommandLineOptions options;
 try
 {
@@ -57,7 +57,7 @@ try
     if (!download.IsComplete)
         return (int)ExitCode.DownloadIncomplete;
 
-    // Steps 3-5: load and classify, match edges, solve.
+    // Steps 3-6: load and classify, match edges, solve, compose.
     var pipeline = new PuzzlePipeline(
         new TileLoader(new PngTileImageSource(store.DirectoryPath), new TileAnalyzer()),
         new GradientPredictionMetric(),
@@ -68,27 +68,18 @@ try
     PrintMetrics(result.MetricEvaluations);
     PrintSolution(result);
 
-    var outputPath = Path.GetFullPath(options.OutputPath);
-    await using (var writer = new StreamWriter(outputPath))
-        ArrangementCsv.Write(result.Solution, writer);
-    Console.WriteLine($"Arrangement saved to {outputPath}");
+    // Step 6 output: the arrangement and the reassembled picture (the number it shows is the answer).
+    var saved = await PuzzleOutput.SaveAsync(result, options.OutputPath, options.ImagePath, cts.Token);
+    Console.WriteLine($"Arrangement saved to {saved[0]}");
+    Console.WriteLine($"Image ({result.Image.Width}x{result.Image.Height}) saved to {saved[1]}");
 
     return (int)ExitCode.Success;
 }
-catch (OperationCanceledException) when (cts.IsCancellationRequested)
+catch (Exception ex) when (AppFailure.From(ex, cts.IsCancellationRequested) is { } failure)
 {
-    Console.WriteLine("Cancelled. Run again to resume; cached tiles are skipped.");
-    return (int)ExitCode.Cancelled;
-}
-catch (PuzzleDataException ex)
-{
-    Console.WriteLine($"Invalid tile data: {ex.Message}");
-    return (int)ExitCode.InvalidTiles;
-}
-catch (PuzzleUnsolvableException ex)
-{
-    Console.WriteLine($"Not solved: {ex.Message}");
-    return (int)ExitCode.Unsolvable;
+    // Expected failures get a clear message and their own exit code; anything else is a bug and crashes visibly.
+    Console.Error.WriteLine(failure.Message);
+    return (int)failure.Code;
 }
 finally
 {

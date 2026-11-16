@@ -1,4 +1,5 @@
 using System.Globalization;
+using FindTheCode.Common;
 using FindTheCode.Puzzle.Models;
 using FindTheCode.Puzzle.Solving;
 
@@ -21,6 +22,19 @@ internal static class ArrangementCsv
                 .Select(column => solution.TileAt(new GridPosition(column, row)).ToString(CultureInfo.InvariantCulture));
             writer.WriteLine(string.Join(',', numbers));
         }
+    }
+
+    /// <summary>Saves the arrangement to a file, atomically, creating the folder if needed.</summary>
+    public static Task SaveAsync(PuzzleSolution solution, string path, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(solution);
+
+        return OutputFile.WriteAtomicallyAsync(path, async (stream, ct) =>
+        {
+            await using var writer = new StreamWriter(stream, leaveOpen: true);
+            Write(solution, writer);
+            await writer.FlushAsync(ct);
+        }, cancellationToken);
     }
 
     /// <summary>Reads an arrangement; every row must have the same number of tiles.</summary>

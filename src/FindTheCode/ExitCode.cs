@@ -9,4 +9,5 @@ internal enum ExitCode
     InvalidTiles = 3,
     Unsolvable = 4,
     InvalidArguments = 5,
+    OutputFailed = 6,
 }

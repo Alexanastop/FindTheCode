@@ -13,22 +13,26 @@ black border, which identifies the edge and corner tiles.
 | 3 | Load tiles, extract edges, classify border tiles | ✅ Done |
 | 4 | Edge similarity ([comparison](docs/step-4-edge-matching.md)) | ✅ Done |
 | 5 | Placement ([approaches and results](docs/step-5-placement.md)): the number is **105** | ✅ Done |
-| 6–7 | Compose the image, refine | ⏳ Next |
+| 6 | Compose the image ([details](docs/step-6-composition.md)): `solution.png` | ✅ Done |
+| 7 | Refine | ⏳ Next |
 
 ## Run
 
 ```bash
-dotnet run --project src/FindTheCode                          # tiles in ./tiles, writes ./arrangement.csv
-dotnet run --project src/FindTheCode -- D:\tiles --output D:\out\arrangement.csv
+dotnet run --project src/FindTheCode                          # tiles in ./tiles; writes ./output/arrangement.csv and ./output/solution.png
+dotnet run --project src/FindTheCode -- my-tiles --output results/arrangement.csv --image results/105.png
 dotnet run --project src/FindTheCode -- --compare-metrics      # also print the baseline edge metric
 ```
 
 Runs are resumable: tiles already on disk are skipped. Ctrl+C stops cleanly.
 After downloading, the app loads every tile, extracts its edges and classifies it by its black
 border (corner, edge or interior), and checks that the counts fit the 40 × 30 grid. It then builds
-the edge cost table, solves the arrangement and writes it to `arrangement.csv` (or `--output`).
+the edge cost table, solves the arrangement and saves `output/arrangement.csv` (or `--output`) and
+the reassembled picture `output/solution.png` (or `--image`). Missing folders are created, and files
+are written atomically. The picture shows the answer: **105**.
 Exit codes: `0` success, `1` some tiles failed to download, `2` cancelled, `3` the tiles don't fit
-the grid, `4` the puzzle couldn't be assembled, `5` invalid arguments.
+the grid, `4` the puzzle couldn't be assembled, `5` invalid arguments, `6` an output file couldn't be
+written (the message names the file, for example one open in an image viewer).
 
 ## Test
 
@@ -42,7 +46,7 @@ dotnet test FindTheCode.slnx --filter "Category=Integration"    # real blob + re
 ```
 src/FindTheCode/
   Program.cs                      composition root: wiring, arguments, console output
-  CommandLineOptions.cs, ExitCode.cs
+  CommandLineOptions.cs, ExitCode.cs, AppFailure.cs (expected exceptions -> message + exit code)
   Download/
     TileDownloader.cs             parallel download, skip cached, collect failures
     ConsoleDownloadProgress.cs    synchronous progress output
@@ -50,19 +54,21 @@ src/FindTheCode/
     Models/                       options (validated), progress, result
     Infrastructure/               HTTP blob source, file-system store, retry handler
   Puzzle/
-    PuzzlePipeline.cs             steps 3-5 in order: load, match, solve, report
+    PuzzlePipeline.cs             steps 3-6 in order: load, match, solve, report, compose
+    PuzzleOutput.cs               saves the arrangement and the picture
     TileAnalyzer.cs               pixels -> edges + black-border sides (pure, no I/O)
     TileLoader.cs                 load + analyse all tiles in parallel -> validated TileSet
     Abstractions/                 ITileImageSource
     Models/                       Rgb, TileImage, Edge, Side, TileRole, Tile, GridSize, TileSet
-    Infrastructure/               PNG decoding (the only class that knows the imaging library),
-                                  ArrangementCsv (the arrangement file format)
+    Composing/                    ImageComposer (pure), ComposedImage
+    Infrastructure/               PNG decoding and encoding (the only classes that know the
+                                  imaging libraries), ArrangementCsv (the arrangement file format)
     Matching/                     IEdgeMetric (colour difference, gradient prediction),
                                   EdgeCompatibility (all-pairs cost table + best partners),
                                   PartnerRanking, MatchQuality
     Solving/                      PuzzleSolver (constrained Kruskal + fallback), ClusterForest
                                   (merge rules), PuzzleSolution (validated), SolutionReport
-  Common/                         tile file naming shared by download and puzzle
+  Common/                         tile file naming; OutputFile (atomic writes, creates folders)
 tests/FindTheCode.Tests/          mirrors src/
 ```
 
